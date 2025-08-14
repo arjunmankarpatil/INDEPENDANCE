@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freedom Runner</title>
+<link rel="manifest" href="manifest.json">
+<style>
+html,body { margin:0; padding:0; height:100%; background:#87CEEB; font-family:sans-serif; }
+#gameCanvas { display:block; margin:0 auto; background:#87CEEB; }
+#menu, #gameover { position:absolute; top:0; left:0; right:0; bottom:0; display:flex; flex-direction:column; justify-content:center; align-items:center; background:rgba(0,0,0,0.5); color:white; }
+button { padding:10px 20px; font-size:18px; border:none; background:#ff9800; color:white; border-radius:8px; cursor:pointer; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+<div id="menu">
+  <h1>Freedom Runner</h1>
+  <button id="startBtn">Start Game</button>
+</div>
+<div id="gameover" style="display:none;">
+  <h1>Game Over</h1>
+  <p id="finalScore"></p>
+  <button id="restartBtn">Restart</button>
+</div>
+<script>
+let canvas = document.getElementById('gameCanvas');
+let ctx = canvas.getContext('2d');
+
+let bird = {x:50, y:300, vy:0, size:20};
+let gravity = 0.5;
+let flapStrength = -8;
+let pipes = [];
+let pipeGap = 150;
+let pipeWidth = 50;
+let frame = 0;
+let score = 0;
+let running = false;
+
+let flapSound = new Audio('flap.wav');
+let pointSound = new Audio('point.wav');
+let crashSound = new Audio('crash.wav');
+
+function resetGame(){
+    bird.y = 300;
+    bird.vy = 0;
+    pipes = [];
+    frame = 0;
+    score = 0;
+}
+
+function spawnPipe(){
+    let topHeight = Math.random() * (canvas.height - pipeGap - 100) + 50;
+    pipes.push({x: canvas.width, top: topHeight});
+}
+
+function update(){
+    if(!running) return;
+    bird.vy += gravity;
+    bird.y += bird.vy;
+
+    if(bird.y + bird.size > canvas.height || bird.y - bird.size < 0){
+        endGame();
+    }
+
+    if(frame % 100 === 0){
+        spawnPipe();
+    }
+
+    for(let i = pipes.length - 1; i >= 0; i--){
+        let p = pipes[i];
+        p.x -= 2;
+        if(p.x + pipeWidth < 0){
+            pipes.splice(i,1);
+            score++;
+            pointSound.play();
+        }
+        if(bird.x + bird.size > p.x && bird.x - bird.size < p.x + pipeWidth){
+            if(bird.y - bird.size < p.top || bird.y + bird.size > p.top + pipeGap){
+                endGame();
+            }
+        }
+    }
+
+    frame++;
+}
+
+function draw(){
+    ctx.clearRect(0,0,canvas.width, canvas.height);
+    ctx.fillStyle = 'lightgreen';
+    for(let p of pipes){
+        ctx.fillRect(p.x, 0, pipeWidth, p.top);
+        ctx.fillRect(p.x, p.top + pipeGap, pipeWidth, canvas.height - (p.top + pipeGap));
+    }
+    ctx.fillStyle = 'yellow';
+    ctx.beginPath();
+    ctx.arc(bird.x, bird.y, bird.size, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = 'black';
+    ctx.fillText('Score: ' + score, 10, 20);
+}
+
+function loop(){
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+function flap(){
+    bird.vy = flapStrength;
+    flapSound.play();
+}
+
+function startGame(){
+    resetGame();
+    running = true;
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('gameover').style.display = 'none';
+}
+
+function endGame(){
+    running = false;
+    crashSound.play();
+    document.getElementById('finalScore').innerText = 'Your score: ' + score;
+    document.getElementById('gameover').style.display = 'flex';
+}
+
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('restartBtn').onclick = startGame;
+canvas.addEventListener('mousedown', flap);
+window.addEventListener('keydown', e => { if(e.code === 'Space') flap(); });
+
+loop();
+
+if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('service-worker.js');
+}
+</script>
+</body>
+</html>
